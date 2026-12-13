@@ -1,0 +1,29 @@
+# Environment & Secrets (NEVER commit)
+.env
+.env.*
+!.env.example
+
+# Python
+**/.venv/
+**/__pycache__/
+**/*.pyc
+**/.pytest_cache/
+**/*.db
+**/*.sqlite
+**/*.sqlite3
+
+# Storage & generated artifacts
+apps/api/storage/
+apps/api/test_storage/
+storage/
+
+# Node / Frontend / Extension
+**/node_modules/
+apps/web/dist/
+apps/extension/dist/
+*.log
+*.tsbuildinfo
+
+# OS / Editor
+.DS_Store
+Thumbs.db
