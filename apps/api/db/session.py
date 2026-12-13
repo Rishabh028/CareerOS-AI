@@ -74,29 +74,36 @@ SyncSessionLocal = sessionmaker(
 
 async def init_db() -> None:
     async with async_engine.begin() as conn:
-        if conn.dialect.name == "postgresql":
+        dialect_name = conn.dialect.name
+        if dialect_name == "postgresql":
             await conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
         await conn.run_sync(Base.metadata.create_all)
-        # Lightweight column migration for existing databases
-        if conn.dialect.name == "postgresql":
-            for stmt in [
-                "ALTER TABLE jobs ALTER COLUMN apply_url TYPE TEXT",
-                "ALTER TABLE jobs ALTER COLUMN official_pdf_url TYPE TEXT",
-                "ALTER TABLE email_events ALTER COLUMN action_url TYPE TEXT",
-            ]:
-                try:
-                    await conn.execute(text(stmt))
-                except Exception:
-                    pass
-        for stmt in [
+
+    # Lightweight column migrations for existing databases; run each in an
+    # isolated transaction because any failed DDL statement aborts an active
+    # PostgreSQL transaction block.
+    if dialect_name == "postgresql":
+        alter_stmts = [
+            "ALTER TABLE jobs ALTER COLUMN apply_url TYPE TEXT",
+            "ALTER TABLE jobs ALTER COLUMN official_pdf_url TYPE TEXT",
+            "ALTER TABLE email_events ALTER COLUMN action_url TYPE TEXT",
+            "ALTER TABLE user_profile ADD COLUMN IF NOT EXISTS user_id VARCHAR(36)",
+            "ALTER TABLE applications ADD COLUMN IF NOT EXISTS user_id VARCHAR(36)",
+            "ALTER TABLE email_events ADD COLUMN IF NOT EXISTS user_id VARCHAR(36)",
+        ]
+    else:
+        alter_stmts = [
             "ALTER TABLE user_profile ADD COLUMN user_id VARCHAR(36)",
             "ALTER TABLE applications ADD COLUMN user_id VARCHAR(36)",
             "ALTER TABLE email_events ADD COLUMN user_id VARCHAR(36)",
-        ]:
-            try:
+        ]
+
+    for stmt in alter_stmts:
+        try:
+            async with async_engine.begin() as conn:
                 await conn.execute(text(stmt))
-            except Exception:
-                pass
+        except Exception:
+            pass
 
 
 async def get_db() -> AsyncIterator[AsyncSession]:
