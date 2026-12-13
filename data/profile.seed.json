@@ -1,0 +1,122 @@
+{
+  "schema_version": "1.0.0",
+  "full_name": "Aarav Sharma",
+  "email": "aarav.sharma@example.edu",
+  "phone": "+91-9876543210",
+  "location": "Bengaluru, India",
+  "date_of_birth": "2002-05-14",
+  "nationality": "Indian",
+  "category": "GENERAL",
+  "pwd_status": false,
+  "education": {
+    "degree": "B.Tech",
+    "branch": "Electronics and Communication Engineering",
+    "branch_aliases": ["ECE", "Electronics", "Computer Science", "CSE"],
+    "institution": "National Institute of Technology",
+    "cgpa": 8.64,
+    "cgpa_scale": 10.0,
+    "graduation_year": 2024,
+    "verified": false
+  },
+  "experience_years": 1.2,
+  "exam_scores": {
+    "GATE": {
+      "paper": "EC",
+      "year": 2024,
+      "score": 692,
+      "all_india_rank": 418,
+      "qualified": true,
+      "verified": false
+    }
+  },
+  "skills": [
+    "Python",
+    "TypeScript",
+    "FastAPI",
+    "React",
+    "PostgreSQL",
+    "pgvector",
+    "Docker",
+    "PyTorch",
+    "C++",
+    "Embedded C",
+    "RTOS",
+    "Verilog",
+    "VLSI",
+    "Signal Processing",
+    "REST APIs",
+    "Redis"
+  ],
+  "target_roles": [
+    "AI Systems Engineer",
+    "Backend Engineer",
+    "Full-Stack Engineer",
+    "Embedded Systems Engineer",
+    "Scientist/Engineer 'SC'",
+    "Graduate Engineer Trainee"
+  ],
+  "preferred_locations": ["Bengaluru", "Hyderabad", "Pune", "Delhi NCR", "Remote"],
+  "work_modes": ["ONSITE", "HYBRID", "REMOTE"],
+  "expected_ctc_lpa": 16.0,
+  "portal_links": {
+    "github": "https://github.com/aaravsharma-dev",
+    "linkedin": "https://www.linkedin.com/in/aaravsharma-dev",
+    "portfolio": "https://aaravsharma.dev"
+  },
+  "resume_variants": [
+    {
+      "key": "software_ai",
+      "label": "Software & AI Systems",
+      "summary": "Systems and AI engineer building low-latency Python/FastAPI microservices, hybrid RAG pipelines, and React/TypeScript developer tools."
+    },
+    {
+      "key": "fullstack",
+      "label": "Full-Stack Product",
+      "summary": "Full-stack engineer shipping production TypeScript, React, PostgreSQL, and distributed background worker platforms."
+    },
+    {
+      "key": "core_embedded",
+      "label": "Core Electronics & Embedded",
+      "summary": "ECE graduate with strong foundation in Embedded C, FreeRTOS, FPGA/Verilog RTL verification, and digital signal processing."
+    },
+    {
+      "key": "govt_psu",
+      "label": "Govt & PSU Engineering",
+      "summary": "GATE EC qualified B.Tech ECE engineer (CGPA 8.64/10) experienced in real-time telemetry, signal processing, and fault-tolerant systems."
+    }
+  ],
+  "projects": [
+    {
+      "title": "Hybrid RAG Telemetry Engine",
+      "role": "Lead Developer",
+      "tech_stack": ["Python", "FastAPI", "PostgreSQL", "pgvector", "Redis", "Docker"],
+      "description": "Designed a hybrid dense+BM25 retrieval pipeline indexing 120k engineering documents with sub-45ms p95 query latency and deterministic citation provenance.",
+      "metrics": "45ms p95 retrieval latency; 94.2% citation precision on internal eval set",
+      "source_doc": "profile.seed.json",
+      "page_number": 1
+    },
+    {
+      "title": "FreeRTOS Drone Flight Telemetry Firmware",
+      "role": "Embedded Systems Intern",
+      "tech_stack": ["Embedded C", "FreeRTOS", "STM32", "SPI/I2C", "C++"],
+      "description": "Implemented deterministic sensor fusion task scheduling on STM32H7 using DMA-backed IMU reads and CRC-32 telemetry framing.",
+      "metrics": "Zero dropped frames at 1kHz control loop; 18% lower MCU interrupt jitter",
+      "source_doc": "profile.seed.json",
+      "page_number": 1
+    }
+  ],
+  "qa_bank": [
+    {
+      "question": "Why are you interested in this role?",
+      "answer": "My background bridges production software/AI systems and core electronics engineering, allowing me to ship reliable, measurable infrastructure from hardware telemetry to distributed APIs."
+    },
+    {
+      "question": "Are you legally authorized to work in India and willing to relocate?",
+      "answer": "Yes, Indian citizen with full work authorization and open to relocation across major engineering hubs or remote work."
+    },
+    {
+      "question": "What is your notice period?",
+      "answer": "Immediate / 30 days negotiable."
+    }
+  ]
+}
