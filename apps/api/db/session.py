@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 from typing import AsyncIterator
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
@@ -15,9 +16,24 @@ settings = get_settings()
 
 def _normalize_async_db_url(url: str) -> str:
     if url.startswith("postgres://"):
-        return "postgresql+asyncpg://" + url[len("postgres://"):]
-    if url.startswith("postgresql://") and "+asyncpg" not in url:
-        return "postgresql+asyncpg://" + url[len("postgresql://"):]
+        url = "postgresql+asyncpg://" + url[len("postgres://"):]
+    elif url.startswith("postgresql://") and "+asyncpg" not in url:
+        url = "postgresql+asyncpg://" + url[len("postgresql://"):]
+
+    if url.startswith("postgresql+asyncpg://") and "?" in url:
+        parts = urlsplit(url)
+        filtered = []
+        ssl_val = None
+        for k, v in parse_qsl(parts.query, keep_blank_values=True):
+            if k == "sslmode":
+                ssl_val = "require" if v in {"require", "verify-ca", "verify-full"} else v
+            elif k == "channel_binding":
+                continue
+            else:
+                filtered.append((k, v))
+        if ssl_val and not any(k == "ssl" for k, _ in filtered):
+            filtered.append(("ssl", ssl_val))
+        url = urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(filtered), parts.fragment))
     return url
 
 
