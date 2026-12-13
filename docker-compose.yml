@@ -1,0 +1,136 @@
+services:
+  postgres:
+    build:
+      context: .
+      dockerfile: apps/api/db/Dockerfile.postgres
+    container_name: careeros-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-careeros}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-careeros}
+      POSTGRES_DB: ${POSTGRES_DB:-careeros}
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./apps/api/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U careeros -d careeros"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: public.ecr.aws/docker/library/redis:7-alpine
+    container_name: careeros-redis
+    ports:
+      - "6380:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  rustfs:
+    image: rustfs/rustfs:latest
+    profiles: ["s3"]
+    container_name: careeros-s3
+    environment:
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:-minioadmin}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:-minioadmin}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - miniodata:/data
+
+  api:
+    image: careeros-api:local
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: careeros-api
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://careeros:careeros@postgres:5432/careeros
+      DATABASE_SYNC_URL: postgresql+psycopg://careeros:careeros@postgres:5432/careeros
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/1
+      CELERY_RESULT_BACKEND: redis://redis:6379/2
+      S3_ENDPOINT_URL: http://rustfs:9000
+      LOCAL_STORAGE_DIR: /app/storage
+      SEED_PROFILE_PATH: /app/data/profile.seed.json
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data:ro
+      - ./storage:/app/storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    image: careeros-api:local
+    pull_policy: never
+    container_name: careeros-worker
+    command: celery -A workers.celery_app worker --loglevel=info --concurrency=2
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://careeros:careeros@postgres:5432/careeros
+      DATABASE_SYNC_URL: postgresql+psycopg://careeros:careeros@postgres:5432/careeros
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/1
+      CELERY_RESULT_BACKEND: redis://redis:6379/2
+      LOCAL_STORAGE_DIR: /app/storage
+      SEED_PROFILE_PATH: /app/data/profile.seed.json
+    volumes:
+      - ./data:/app/data:ro
+      - ./storage:/app/storage
+    depends_on:
+      api:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  beat:
+    image: careeros-api:local
+    pull_policy: never
+    container_name: careeros-beat
+    command: celery -A workers.celery_app beat --loglevel=info
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://careeros:careeros@postgres:5432/careeros
+      DATABASE_SYNC_URL: postgresql+psycopg://careeros:careeros@postgres:5432/careeros
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/1
+      CELERY_RESULT_BACKEND: redis://redis:6379/2
+    depends_on:
+      api:
+        condition: service_started
+      redis:
+        condition: service_healthy
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    container_name: careeros-web
+    ports:
+      - "5173:5173"
+    environment:
+      VITE_API_BASE_URL: http://localhost:8000/api/v1
+    depends_on:
+      - api
+
+volumes:
+  pgdata:
+  redisdata:
+  miniodata:
