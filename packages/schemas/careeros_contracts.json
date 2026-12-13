@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CareerOS Shared Contracts",
+  "version": "1.0.0",
+  "enums": {
+    "Sector": ["PRIVATE_MNC", "PRIVATE_STARTUP", "GOVERNMENT", "PSU", "PUBLIC"],
+    "WorkMode": ["ONSITE", "HYBRID", "REMOTE"],
+    "EligibilityStatus": ["ELIGIBLE", "LIKELY_ELIGIBLE", "NEEDS_VERIFICATION", "NOT_ELIGIBLE"],
+    "ApplicationStatus": ["SAVED", "APPLIED", "OA_ASSIGNED", "INTERVIEW", "OFFER", "REJECTED", "GHOSTED"],
+    "EmailIntent": ["APPLIED", "SHORTLISTED", "ONLINE_ASSESSMENT", "INTERVIEW", "OFFER", "REJECTED", "OTHER"]
+  }
+}
