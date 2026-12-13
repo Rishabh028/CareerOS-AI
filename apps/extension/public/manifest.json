@@ -1,0 +1,48 @@
+{
+  "manifest_version": 3,
+  "name": "CareerOS AI — Safe 1-Click Apply",
+  "version": "1.0.0",
+  "description": "Auto-fills supported job portals from your verified CareerOS vault with human-in-the-loop review before submission.",
+  "permissions": ["activeTab", "storage", "alarms"],
+  "host_permissions": [
+    "http://localhost:8000/*",
+    "https://*.linkedin.com/*",
+    "https://*.naukri.com/*",
+    "https://*.instahyre.com/*",
+    "https://*.indeed.com/*",
+    "https://*.hirepro.in/*",
+    "https://*.wellfound.com/*",
+    "https://*.workatastartup.com/*",
+    "https://*.unstop.com/*",
+    "https://*.myworkdayjobs.com/*",
+    "https://*.greenhouse.io/*",
+    "https://*.lever.co/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "CareerOS AI"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.linkedin.com/*",
+        "https://*.naukri.com/*",
+        "https://*.instahyre.com/*",
+        "https://*.indeed.com/*",
+        "https://*.hirepro.in/*",
+        "https://*.wellfound.com/*",
+        "https://*.workatastartup.com/*",
+        "https://*.unstop.com/*",
+        "https://*.myworkdayjobs.com/*",
+        "https://*.greenhouse.io/*",
+        "https://*.lever.co/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
