@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 from functools import lru_cache
+import json
 from pathlib import Path
-from typing import List
+from typing import Annotated, Any, List
 
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 class Settings(BaseSettings):
@@ -20,7 +22,7 @@ class Settings(BaseSettings):
     MULTI_USER_MODE: bool = True
     API_HOST: str = "0.0.0.0"
     API_PORT: int = 8000
-    CORS_ORIGINS: List[str] = ["http://localhost:5173", "http://localhost:3000"]
+    CORS_ORIGINS: Annotated[List[str], NoDecode] = ["http://localhost:5173", "http://localhost:3000"]
     EXTENSION_API_TOKEN: str = "careeros-local-extension-dev-token"
 
     DATABASE_URL: str = "sqlite+aiosqlite:///./careeros_local.db"
@@ -73,6 +75,28 @@ class Settings(BaseSettings):
     ADZUNA_APP_ID: str = ""
     ADZUNA_APP_KEY: str = ""
     SEED_PROFILE_PATH: str = str(Path(__file__).resolve().parents[3] / "data" / "profile.seed.json")
+
+    @field_validator("CORS_ORIGINS", mode="before")
+    @classmethod
+    def _parse_cors_origins(cls, v: Any) -> List[str]:
+        if isinstance(v, str):
+            raw = v.strip()
+            if raw.startswith("["):
+                try:
+                    parsed = json.loads(raw)
+                    if isinstance(parsed, list):
+                        return [str(x).strip().rstrip("/") for x in parsed if str(x).strip()]
+                except Exception:
+                    pass
+            return [part.strip().rstrip("/") for part in raw.split(",") if part.strip()]
+        if isinstance(v, list):
+            return [str(x).strip().rstrip("/") for x in v if str(x).strip()]
+        return ["http://localhost:5173", "http://localhost:3000"]
+
+    @field_validator("FRONTEND_URL", mode="after")
+    @classmethod
+    def _strip_frontend_url(cls, v: str) -> str:
+        return v.strip().rstrip("/")
 
 
 @lru_cache

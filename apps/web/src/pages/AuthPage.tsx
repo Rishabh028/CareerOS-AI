@@ -15,6 +15,7 @@ export function AuthPage({ onSuccess }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [googleUrl, setGoogleUrl] = useState<string | null>(null);
+  const [googleLoading, setGoogleLoading] = useState(false);
 
   useEffect(() => {
     api
@@ -24,6 +25,32 @@ export function AuthPage({ onSuccess }: Props) {
       })
       .catch(() => {});
   }, []);
+
+  const handleGoogleLogin = async () => {
+    if (googleUrl) {
+      window.location.href = googleUrl;
+      return;
+    }
+    setError(null);
+    setGoogleLoading(true);
+    try {
+      const res = await api.getGoogleLoginUrl();
+      if (res.configured && res.auth_url) {
+        window.location.href = res.auth_url;
+        return;
+      }
+      setError(
+        res.message ||
+          "Google Sign-In is not configured on the backend (missing GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET)."
+      );
+    } catch (err: any) {
+      setError(
+        `Could not reach backend (${err?.message || "Network/CORS error"}). Check VITE_API_BASE_URL and Render CORS_ORIGINS.`
+      );
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -174,16 +201,11 @@ export function AuthPage({ onSuccess }: Props) {
 
         <button
           type="button"
-          onClick={() => {
-            if (googleUrl) {
-              window.location.href = googleUrl;
-            } else {
-              setError("Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in .env to enable Google Sign-In.");
-            }
-          }}
-          className="w-full h-9 rounded border border-border bg-bg hover:bg-hover text-xs font-medium flex items-center justify-center gap-2 transition-colors"
+          disabled={googleLoading}
+          onClick={handleGoogleLogin}
+          className="w-full h-9 rounded border border-border bg-bg hover:bg-hover text-xs font-medium flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
         >
-          <span>Continue with Google</span>
+          <span>{googleLoading ? "Connecting to Google..." : "Continue with Google"}</span>
         </button>
       </motion.div>
     </div>
