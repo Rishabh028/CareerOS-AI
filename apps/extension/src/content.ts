@@ -73,10 +73,19 @@ async function attachResumePdf(apiOrigin: string, resumeUrl: string): Promise<bo
   if (fileInputs.length === 0) return false;
 
   try {
-    const resp = await fetch(`${apiOrigin}${resumeUrl}`);
-    if (!resp.ok) return false;
-    const blob = await resp.blob();
-    const file = new File([blob], "CareerOS_Tailored_Resume.pdf", {
+    const res = await new Promise<any>((resolve) => {
+      chrome.runtime.sendMessage(
+        { type: "CAREEROS_FETCH_RESUME_PDF", apiOrigin, resumeUrl },
+        resolve
+      );
+    });
+    if (!res?.ok || !res.base64) return false;
+    const binary = atob(res.base64 as string);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    const file = new File([bytes], "CareerOS_Tailored_Resume.pdf", {
       type: "application/pdf",
     });
     const dt = new DataTransfer();

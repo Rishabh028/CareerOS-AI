@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     API_PORT: int = 8000
     CORS_ORIGINS: Annotated[List[str], NoDecode] = ["http://localhost:5173", "http://localhost:3000"]
     EXTENSION_API_TOKEN: str = "careeros-local-extension-dev-token"
+    CRON_SECRET: str = ""
 
     DATABASE_URL: str = "sqlite+aiosqlite:///./careeros_local.db"
     DATABASE_SYNC_URL: str = "sqlite:///./careeros_local.db"

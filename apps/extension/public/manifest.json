@@ -6,6 +6,8 @@
   "permissions": ["activeTab", "storage", "alarms"],
   "host_permissions": [
     "http://localhost:8000/*",
+    "https://*.onrender.com/*",
+    "https://*.up.railway.app/*",
     "https://*.linkedin.com/*",
     "https://*.naukri.com/*",
     "https://*.instahyre.com/*",

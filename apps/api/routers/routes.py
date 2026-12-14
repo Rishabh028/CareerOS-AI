@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import hmac
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -1122,6 +1123,25 @@ async def trigger_discovery_now(
     await sync_user_job_scores(session, current_user.id, profile, force_recompute=False)
     await session.commit()
     return res
+
+
+@router.post("/agents/cron-discover")
+async def trigger_cron_discovery(
+    include_live_ats: bool = Query(default=True),
+    x_cron_secret: Optional[str] = Header(default=None),
+    session: AsyncSession = Depends(get_db),
+):
+    """Scheduled webhook endpoint for free-tier Render cron / GitHub Actions."""
+    settings = get_settings()
+    if not settings.CRON_SECRET or not x_cron_secret or not hmac.compare_digest(x_cron_secret, settings.CRON_SECRET):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or unconfigured X-Cron-Secret header",
+        )
+    profile = await ensure_seed_profile(session)
+    res = await run_discovery_workflow(session, profile, include_live_ats=include_live_ats)
+    await session.commit()
+    return {"ok": True, **res}
 
 
 @router.get("/agents/filtered-out", response_model=List[JobResponse])

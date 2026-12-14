@@ -25,6 +25,8 @@ services:
         generateValue: true
       - key: EXTENSION_API_TOKEN
         generateValue: true
+      - key: CRON_SECRET
+        generateValue: true
       - key: DATABASE_URL
         sync: false
       - key: DATABASE_SYNC_URL
