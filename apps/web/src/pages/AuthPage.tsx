@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { ShieldCheck } from "lucide-react";
 import { api } from "../lib/api";
@@ -207,6 +208,16 @@ export function AuthPage({ onSuccess }: Props) {
         >
           <span>{googleLoading ? "Connecting to Google..." : "Continue with Google"}</span>
         </button>
+
+        <div className="pt-1 flex items-center justify-center gap-3 text-[11px] text-muted">
+          <Link to="/privacy" className="hover:text-fg underline-offset-2 hover:underline">
+            Privacy Policy
+          </Link>
+          <span>·</span>
+          <Link to="/terms" className="hover:text-fg underline-offset-2 hover:underline">
+            Terms of Service
+          </Link>
+        </div>
       </motion.div>
     </div>
   );

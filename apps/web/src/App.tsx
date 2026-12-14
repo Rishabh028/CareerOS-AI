@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { BrowserRouter, Route, Routes, useNavigate } from "react-router-dom";
+import { BrowserRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Shell } from "./components/Shell";
 import { FeedPage } from "./pages/FeedPage";
@@ -7,6 +7,7 @@ import { TrackerPage } from "./pages/TrackerPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { AgentsPage } from "./pages/AgentsPage";
 import { AuthPage } from "./pages/AuthPage";
+import { LegalPage } from "./pages/LegalPage";
 import { api, getStoredToken, setAuthSession } from "./lib/api";
 
 const queryClient = new QueryClient({
@@ -20,6 +21,7 @@ const queryClient = new QueryClient({
 
 function AuthenticatedRoutes() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [token, setToken] = useState<string | null>(() => getStoredToken());
 
   useEffect(() => {
@@ -58,6 +60,13 @@ function AuthenticatedRoutes() {
       window.removeEventListener("storage", syncAuth);
     };
   }, []);
+
+  if (location.pathname === "/privacy") {
+    return <LegalPage mode="privacy" />;
+  }
+  if (location.pathname === "/terms") {
+    return <LegalPage mode="terms" />;
+  }
 
   if (!token) {
     return (

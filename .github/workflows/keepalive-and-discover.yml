@@ -18,7 +18,14 @@ jobs:
             echo "RENDER_API_URL secret not set; skipping."
             exit 0
           fi
-          curl --retry 3 --retry-delay 15 -fsS "${RENDER_API_URL%/}/health"
+          BASE_URL="${RENDER_API_URL%/}"
+          BASE_URL="${BASE_URL%/api/v1}"
+          BODY=$(mktemp)
+          CODE=$(curl -sS --max-time 90 --retry 3 --retry-delay 15 -o "$BODY" -w "%{http_code}" "${BASE_URL}/health")
+          cat "$BODY"
+          echo ""
+          echo "Health HTTP status: $CODE"
+          test "$CODE" -eq 200
 
       - name: Trigger Scout + Gatekeeper Discovery
         env:
@@ -29,5 +36,13 @@ jobs:
             echo "RENDER_API_URL or CRON_SECRET secret not set; skipping discovery."
             exit 0
           fi
-          curl -fsS -X POST "${RENDER_API_URL%/}/api/v1/agents/cron-discover?include_live_ats=true" \
-            -H "X-Cron-Secret: ${CRON_SECRET}"
+          BASE_URL="${RENDER_API_URL%/}"
+          BASE_URL="${BASE_URL%/api/v1}"
+          BODY=$(mktemp)
+          CODE=$(curl -sS --max-time 180 -X POST "${BASE_URL}/api/v1/agents/cron-discover?include_live_ats=true" \
+            -H "X-Cron-Secret: ${CRON_SECRET}" \
+            -o "$BODY" -w "%{http_code}")
+          cat "$BODY"
+          echo ""
+          echo "Discover HTTP status: $CODE"
+          test "$CODE" -eq 200
