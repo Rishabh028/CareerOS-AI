@@ -204,6 +204,8 @@ class Job(Base):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
     external_hash: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    canonical_url: Mapped[Optional[str]] = mapped_column(Text, index=True)
+    discovery_tier: Mapped[str] = mapped_column(String(32), default="curated")
     title: Mapped[str] = mapped_column(String(240), nullable=False)
     organization: Mapped[str] = mapped_column(String(200), nullable=False, index=True)
     sector: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
@@ -327,3 +329,62 @@ class IntegrationState(Base):
     status: Mapped[str] = mapped_column(String(32), default="DISCONNECTED")
     metadata_json: Mapped[dict] = mapped_column(JSONDictType, default=dict)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class JobSource(Base):
+    __tablename__ = "job_sources"
+    __table_args__ = (
+        UniqueConstraint("url", name="uq_job_sources_url"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    name: Mapped[str] = mapped_column(String(160), nullable=False)
+    source_type: Mapped[str] = mapped_column(String(32), nullable=False, index=True)  # RSS | WATCHLIST_HTML | ATS
+    url: Mapped[str] = mapped_column(Text, nullable=False)
+    sector: Mapped[str] = mapped_column(String(32), default="GOVERNMENT")
+    organization: Mapped[str] = mapped_column(String(160), default="")
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    last_content_hash: Mapped[Optional[str]] = mapped_column(String(64))
+    last_checked_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    last_changed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    last_error: Mapped[Optional[str]] = mapped_column(Text)
+
+
+class NotificationPreference(Base):
+    __tablename__ = "notification_preferences"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), unique=True, nullable=False, index=True
+    )
+    email_alerts_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    recipient_email: Mapped[Optional[str]] = mapped_column(String(200))
+    alert_sectors: Mapped[list] = mapped_column(JSONDictType, default=lambda: ["GOVERNMENT", "PSU", "PUBLIC"])
+    include_likely_eligible: Mapped[bool] = mapped_column(Boolean, default=False)
+    min_match_score: Mapped[int] = mapped_column(Integer, default=60)
+    cadence: Mapped[str] = mapped_column(String(24), default="INSTANT")  # INSTANT | DAILY_DIGEST | WEEKLY_DIGEST
+    digest_hour_ist: Mapped[int] = mapped_column(Integer, default=9)
+    deadline_reminder_days: Mapped[list] = mapped_column(JSONDictType, default=lambda: [3, 1])
+    quiet_hours_start: Mapped[Optional[int]] = mapped_column(Integer)
+    quiet_hours_end: Mapped[Optional[int]] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class JobEmailNotification(Base):
+    __tablename__ = "job_email_notifications"
+    __table_args__ = (
+        UniqueConstraint("user_id", "job_id", "alert_type", name="uq_job_email_notif_user_job_type"),
+        Index("ix_job_email_notif_user_sent", "user_id", "sent_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    job_id: Mapped[str] = mapped_column(ForeignKey("jobs.id", ondelete="CASCADE"), nullable=False, index=True)
+    alert_type: Mapped[str] = mapped_column(String(32), nullable=False)  # NEW_ELIGIBLE | DEADLINE_3D | DEADLINE_1D
+    recipient_email: Mapped[str] = mapped_column(String(200), nullable=False)
+    provider_used: Mapped[str] = mapped_column(String(32), nullable=False)  # GMAIL_OAUTH | GMAIL_SMTP | RESEND
+    provider_message_id: Mapped[Optional[str]] = mapped_column(String(200))
+    status: Mapped[str] = mapped_column(String(24), default="SENT")  # SENT | FAILED
+    error_message: Mapped[Optional[str]] = mapped_column(Text)
+    sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
