@@ -249,11 +249,18 @@ async def exchange_gmail_oauth_code(
     row = (
         await session.execute(select(IntegrationState).where(IntegrationState.key == key))
     ).scalar_one_or_none()
+    granted_scopes = (
+        str(tokens.get("scope", "")).split()
+        if tokens.get("scope")
+        else list(settings.GMAIL_SCOPES)
+    )
     meta = {
         "access_token": tokens["access_token"],
         "refresh_token": tokens.get("refresh_token") or (row.metadata_json.get("refresh_token") if row else None),
         "expires_at": expires_at,
         "email": email_address,
+        "scopes": granted_scopes,
+        "auth_error": None,
         "connected_at": datetime.now(timezone.utc).isoformat(),
     }
     if row is None:
@@ -266,7 +273,17 @@ async def exchange_gmail_oauth_code(
     return {"status": "CONNECTED", "email": email_address}
 
 
-async def _get_valid_gmail_token(session: AsyncSession, state_row: IntegrationState) -> Optional[str]:
+async def mark_gmail_needs_reauth(
+    session: AsyncSession, state_row: IntegrationState, reason: str
+) -> None:
+    meta = dict(state_row.metadata_json or {})
+    meta["auth_error"] = reason[:240]
+    state_row.status = "NEEDS_REAUTH"
+    state_row.metadata_json = meta
+    await session.flush()
+
+
+async def get_valid_gmail_token(session: AsyncSession, state_row: IntegrationState) -> Optional[str]:
     import httpx
 
     meta = dict(state_row.metadata_json or {})
@@ -305,12 +322,21 @@ async def _get_valid_gmail_token(session: AsyncSession, state_row: IntegrationSt
                 meta["expires_at"] = (
                     datetime.now(timezone.utc) + timedelta(seconds=int(data.get("expires_in", 3600)))
                 ).isoformat()
+                meta["auth_error"] = None
+                state_row.status = "CONNECTED"
                 state_row.metadata_json = meta
                 await session.flush()
                 return data["access_token"]
+            if resp.status_code in {400, 401} and "invalid_grant" in resp.text.lower():
+                await mark_gmail_needs_reauth(session, state_row, "OAuth refresh token expired or revoked (invalid_grant).")
+                return None
     except Exception:
         pass
     return access_token
+
+
+async def _get_valid_gmail_token(session: AsyncSession, state_row: IntegrationState) -> Optional[str]:
+    return await get_valid_gmail_token(session, state_row)
 
 
 async def run_sentinel_sync(session: AsyncSession, user_id: Optional[str] = None) -> Dict[str, Any]:
