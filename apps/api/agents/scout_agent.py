@@ -3,14 +3,23 @@ from __future__ import annotations
 import asyncio
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional, Set
 from urllib.parse import quote_plus, urljoin
 
 import httpx
 from bs4 import BeautifulSoup
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from agents.discovery_layers import (
+    load_watchlist_config,
+    normalize_canonical_url,
+    run_rss_radar,
+    run_watchlist_monitor,
+    run_web_search_scout,
+)
 from core.config import get_settings
 from core.security import compute_content_hash, sanitize_untrusted_text
+from db.models import UserProfile
 from services.pdf_parser import parse_govt_psu_pdf_bytes, parse_govt_psu_pdf_text
 
 
@@ -866,38 +875,68 @@ def get_multi_sector_curated_feed() -> List[Dict[str, Any]]:
     ]
 
 
-async def run_scout_connectors(include_live_ats: bool = True) -> List[Dict[str, Any]]:
+async def run_scout_connectors(
+    include_live_ats: bool = True,
+    tier: str = "all",
+    session: Optional[AsyncSession] = None,
+    profile: Optional[UserProfile] = None,
+    known_urls: Optional[Set[str]] = None,
+) -> List[Dict[str, Any]]:
     settings = get_settings()
     discovered: List[Dict[str, Any]] = []
+    seen_urls: Set[str] = set(known_urls or set())
+    tier_norm = (tier or "all").strip().lower()
 
     if include_live_ats:
         tasks = []
-        for board in settings.GREENHOUSE_BOARDS:
-            tasks.append(fetch_greenhouse_board(board))
-        for company in settings.LEVER_COMPANIES:
-            tasks.append(fetch_lever_company(company))
-        for company in settings.ASHBY_COMPANIES:
-            tasks.append(fetch_ashby_company(company))
+        cfg = load_watchlist_config()
+        ats_cfg = cfg.get("ats_feeds") or {}
 
-        if settings.ENABLE_PUBLIC_PORTAL_FEEDS:
+        greenhouse_boards = list(dict.fromkeys(list(settings.GREENHOUSE_BOARDS) + list(ats_cfg.get("greenhouse") or [])))
+        lever_companies = list(dict.fromkeys(list(settings.LEVER_COMPANIES) + list(ats_cfg.get("lever") or [])))
+        ashby_companies = list(dict.fromkeys(list(settings.ASHBY_COMPANIES) + list(ats_cfg.get("ashby") or [])))
+
+        if tier_norm in {"all", "ats", "watchlist"}:
+            for board in greenhouse_boards:
+                tasks.append(fetch_greenhouse_board(board))
+            for company in lever_companies:
+                tasks.append(fetch_lever_company(company))
+            for company in ashby_companies:
+                tasks.append(fetch_ashby_company(company))
+
+        if tier_norm in {"all", "rss"} and settings.ENABLE_GOVT_PSU_SCRAPERS:
+            tasks.append(run_rss_radar(session, profile, seen_urls))
+
+        if tier_norm in {"all", "search"}:
+            tasks.append(run_web_search_scout(profile, seen_urls))
+            if settings.ENABLE_GOVT_PSU_SCRAPERS:
+                tasks.append(fetch_google_govt_psu_vacancies())
+            if settings.ENABLE_PUBLIC_PORTAL_FEEDS:
+                tasks.append(fetch_aggregator_portals())
+
+        if tier_norm in {"all", "watchlist"} and settings.ENABLE_GOVT_PSU_SCRAPERS:
+            tasks.append(run_watchlist_monitor(session, seen_urls))
+            tasks.append(fetch_live_govt_psu_portals())
+
+        if tier_norm == "all" and settings.ENABLE_PUBLIC_PORTAL_FEEDS:
             tasks.append(fetch_unstop_opportunities())
             tasks.append(fetch_public_startup_feeds())
-            tasks.append(fetch_aggregator_portals())
-
-        if settings.ENABLE_GOVT_PSU_SCRAPERS:
-            tasks.append(fetch_live_govt_psu_portals())
-            tasks.append(fetch_google_govt_psu_vacancies())
 
         results = await asyncio.gather(*tasks, return_exceptions=True)
         for res in results:
             if isinstance(res, list):
                 discovered.extend(res)
 
-    discovered.extend(get_multi_sector_curated_feed())
+    if tier_norm == "all":
+        discovered.extend(get_multi_sector_curated_feed())
 
-    # Attach deterministic external_hash for deduplication
+    # Attach canonical_url, discovery_tier, and deterministic external_hash for deduplication
     for job in discovered:
         job["description_raw"] = sanitize_untrusted_text(job.get("description_raw", ""))
+        if not job.get("canonical_url"):
+            job["canonical_url"] = normalize_canonical_url(job.get("official_pdf_url") or job.get("apply_url"))
+        if not job.get("discovery_tier"):
+            job["discovery_tier"] = tier_norm if tier_norm != "all" else "curated_or_ats"
         job["external_hash"] = compute_content_hash(
             job.get("organization", ""),
             job.get("title", ""),
