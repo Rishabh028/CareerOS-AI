@@ -1,13 +1,20 @@
-name: Render Keep-Alive & Scheduled Job Discovery
+name: Tiered Job Discovery & Gmail Alerts Cron
 
 on:
   schedule:
-    # Runs every 6 hours to refresh Greenhouse, Lever, Ashby, Govt/PSU & portal jobs
-    - cron: "0 */6 * * *"
+    # Layer 1 RSS Radar: every 4 hours (fast Govt/PSU alert feed + official URL resolution)
+    - cron: "0 */4 * * *"
+    # Layer 2 Web Search (Tavily) + Layer 3 Watchlist & Alerts: twice daily (03:30 UTC = 09:00 IST, 15:30 UTC = 21:00 IST)
+    - cron: "30 3,15 * * *"
   workflow_dispatch:
+    inputs:
+      tier:
+        description: "Discovery tier (rss, search, watchlist, all)"
+        required: false
+        default: "all"
 
 jobs:
-  discover:
+  sync_and_notify:
     runs-on: ubuntu-latest
     steps:
       - name: Wake Render API (/health)
@@ -24,25 +31,48 @@ jobs:
           CODE=$(curl -sS --max-time 90 --retry 3 --retry-delay 15 -o "$BODY" -w "%{http_code}" "${BASE_URL}/health")
           cat "$BODY"
           echo ""
-          echo "Health HTTP status: $CODE"
           test "$CODE" -eq 200
 
-      - name: Trigger Scout + Gatekeeper Discovery
+      - name: Run Tiered Sync (/api/cron/sync)
+        env:
+          RENDER_API_URL: ${{ secrets.RENDER_API_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          DISPATCH_TIER: ${{ github.event.inputs.tier }}
+          EVENT_SCHEDULE: ${{ github.event.schedule }}
+        run: |
+          if [ -z "$RENDER_API_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "RENDER_API_URL or CRON_SECRET not set; skipping."
+            exit 0
+          fi
+          BASE_URL="${RENDER_API_URL%/}"
+          BASE_URL="${BASE_URL%/api/v1}"
+          TIER="${DISPATCH_TIER:-rss}"
+          if [ "$EVENT_SCHEDULE" = "30 3,15 * * *" ]; then
+            TIER="all"
+          fi
+          BODY=$(mktemp)
+          CODE=$(curl -sS --max-time 180 -X POST "${BASE_URL}/api/cron/sync?tier=${TIER}" \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            -o "$BODY" -w "%{http_code}")
+          cat "$BODY"
+          echo ""
+          test "$CODE" -eq 200
+
+      - name: Run Daily Digest & Deadline Reminders (/api/cron/notify)
+        if: github.event.schedule == '30 3,15 * * *' || github.event_name == 'workflow_dispatch'
         env:
           RENDER_API_URL: ${{ secrets.RENDER_API_URL }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
           if [ -z "$RENDER_API_URL" ] || [ -z "$CRON_SECRET" ]; then
-            echo "RENDER_API_URL or CRON_SECRET secret not set; skipping discovery."
             exit 0
           fi
           BASE_URL="${RENDER_API_URL%/}"
           BASE_URL="${BASE_URL%/api/v1}"
           BODY=$(mktemp)
-          CODE=$(curl -sS --max-time 180 -X POST "${BASE_URL}/api/v1/agents/cron-discover?include_live_ats=true" \
-            -H "X-Cron-Secret: ${CRON_SECRET}" \
+          CODE=$(curl -sS --max-time 120 -X POST "${BASE_URL}/api/cron/notify" \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
             -o "$BODY" -w "%{http_code}")
           cat "$BODY"
           echo ""
-          echo "Discover HTTP status: $CODE"
           test "$CODE" -eq 200
