@@ -172,3 +172,42 @@ class ExtensionClipJobRequest(BaseModel):
     sector: str = "PRIVATE_MNC"
     description_raw: str = ""
 
+
+class NotificationPreferenceUpdateRequest(BaseModel):
+    email_alerts_enabled: Optional[bool] = None
+    alert_sectors: Optional[List[str]] = None
+    include_likely_eligible: Optional[bool] = None
+    min_match_score: Optional[int] = Field(default=None, ge=0, le=100)
+    cadence: Optional[str] = Field(default=None, pattern="^(INSTANT|DAILY_DIGEST|WEEKLY_DIGEST)$")
+    digest_hour_ist: Optional[int] = Field(default=None, ge=0, le=23)
+    deadline_reminder_days: Optional[List[int]] = None
+    quiet_hours_start: Optional[int] = Field(default=None, ge=0, le=23)
+    quiet_hours_end: Optional[int] = Field(default=None, ge=0, le=23)
+
+
+class NotificationPreferenceResponse(BaseModel):
+    email_alerts_enabled: bool
+    recipient_email: str
+    alert_sectors: List[str]
+    include_likely_eligible: bool
+    min_match_score: int
+    cadence: str
+    digest_hour_ist: int
+    deadline_reminder_days: List[int]
+    quiet_hours_start: Optional[int]
+    quiet_hours_end: Optional[int]
+
+
+class JobEmailNotificationResponse(BaseModel):
+    id: str
+    job_id: str
+    job_title: Optional[str] = None
+    organization: Optional[str] = None
+    alert_type: str
+    recipient_email: str
+    provider_used: str
+    provider_message_id: Optional[str] = None
+    status: str
+    error_message: Optional[str] = None
+    sent_at: datetime
+

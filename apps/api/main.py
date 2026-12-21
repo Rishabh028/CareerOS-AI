@@ -10,7 +10,7 @@ from agents.sentinel_agent import ensure_sample_applications_and_emails
 from core.config import get_settings
 from db.models import Job
 from db.session import init_db, session_scope
-from routers.routes import router
+from routers.routes import cron_router, router
 from services.ingestion import ensure_seed_profile
 from sqlalchemy import select
 
@@ -44,6 +44,7 @@ app.add_middleware(
 )
 
 app.include_router(router)
+app.include_router(cron_router)
 
 
 @app.get("/health")

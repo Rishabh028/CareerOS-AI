@@ -30,6 +30,7 @@ from db.models import (
     EmailEvent,
     IntegrationState,
     Job,
+    JobEmailNotification,
     ProfileChunk,
     ProfileDocument,
     User,
@@ -44,9 +45,12 @@ from schemas.api import (
     ExtensionAutofillRequest,
     ExtensionClipJobRequest,
     ExtensionConfirmSubmitRequest,
+    JobEmailNotificationResponse,
     JobResponse,
     LoginRequest,
     MockAnswerEvalRequest,
+    NotificationPreferenceResponse,
+    NotificationPreferenceUpdateRequest,
     PrepKitRequest,
     ProfileResponse,
     ProfileUpdateRequest,
@@ -61,10 +65,31 @@ from services.ingestion import (
     ingest_uploaded_document,
     rebuild_profile_chunks,
 )
-from services.pdf_parser import parse_govt_psu_pdf_bytes
+from services.notifications import (
+    get_gmail_integration_summary,
+    get_or_create_notification_preference,
+    run_daily_digest_and_deadline_notifications,
+    send_test_govt_psu_alert,
+)
+from services.pdf_parser import download_and_parse_pdf_url, parse_govt_psu_pdf_bytes
 from services.rag import hybrid_search_profile_chunks
 
 router = APIRouter(prefix="/api/v1")
+cron_router = APIRouter(prefix="/api/cron", tags=["cron"])
+
+
+def _verify_cron_auth(authorization: Optional[str], x_cron_secret: Optional[str]) -> None:
+    settings = get_settings()
+    token = ""
+    if authorization and authorization.lower().startswith("bearer "):
+        token = authorization[7:].strip()
+    elif x_cron_secret:
+        token = x_cron_secret.strip()
+    if not settings.CRON_SECRET or not token or not hmac.compare_digest(token, settings.CRON_SECRET):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or unconfigured CRON_SECRET credentials",
+        )
 
 
 async def _resolve_user_from_token(session: AsyncSession, token: str) -> Optional[User]:
@@ -656,6 +681,42 @@ async def parse_and_ingest_govt_psu_pdf(
     return {"parsed": parsed, "job": _serialize_job(job, user_score=ujs)}
 
 
+@router.post("/jobs/{job_id}/deep-scan-pdf", response_model=JobResponse)
+async def deep_scan_job_official_pdf(
+    job_id: str,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+):
+    """Layer 4 fallback: re-downloads and parses the official PDF/link and updates eligibility."""
+    rate_limiter.check(current_user.id, "deep_scan_pdf", limit=30, window_seconds=3600)
+    job = (await session.execute(select(Job).where(Job.id == job_id))).scalar_one_or_none()
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+
+    target_pdf = job.official_pdf_url or (job.apply_url if str(job.apply_url).lower().endswith(".pdf") else None)
+    if not target_pdf:
+        raise HTTPException(status_code=400, detail="This job has no linked official PDF URL to deep-scan.")
+
+    parsed = await download_and_parse_pdf_url(target_pdf, apply_url=job.apply_url, timeout_seconds=18.0)
+    details = dict(job.structured_details or {})
+    for k, v in parsed.items():
+        if v not in (None, "", [], {}) or k in {"pdf_unreadable", "pdf_needs_deep_scan"}:
+            details[k] = v
+    job.structured_details = details
+    if parsed.get("extracted_text_preview") and len(parsed["extracted_text_preview"]) > len(job.description_raw or ""):
+        job.description_raw = parsed["extracted_text_preview"]
+
+    profile = await get_or_create_user_profile(session, current_user)
+    ujs = await upsert_user_job_score(session, current_user.id, profile, job)
+    await session.commit()
+    app = (
+        await session.execute(
+            select(Application).where(Application.job_id == job.id, Application.user_id == current_user.id)
+        )
+    ).scalar_one_or_none()
+    return _serialize_job(job, app, ujs)
+
+
 # ---------------- APPLICATION STUDIO & TRACKER ---------------- #
 
 @router.get("/applications")
@@ -964,19 +1025,10 @@ async def get_gmail_auth_url(
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ):
-    state = (
-        await session.execute(
-            select(IntegrationState).where(IntegrationState.key == gmail_state_key(current_user.id))
-        )
-    ).scalar_one_or_none()
-    if state is None:
-        state = (
-            await session.execute(select(IntegrationState).where(IntegrationState.key == "gmail_oauth"))
-        ).scalar_one_or_none()
+    summary = await get_gmail_integration_summary(session, current_user)
     state_token = create_access_token(current_user.id, current_user.email, expires_seconds=900)
     info = build_gmail_oauth_url(state_token=state_token)
-    info["status"] = state.status if state else "DISCONNECTED"
-    info["email"] = (state.metadata_json or {}).get("email") if state else None
+    info.update(summary)
     return info
 
 
@@ -1114,12 +1166,20 @@ async def get_agents_status(
 @router.post("/agents/discover")
 async def trigger_discovery_now(
     include_live_ats: bool = Query(default=True),
+    tier: str = Query(default="all", pattern="^(all|rss|search|watchlist|ats)$"),
+    send_alerts: bool = Query(default=False),
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ):
-    rate_limiter.check(current_user.id, "discover", limit=12, window_seconds=3600)
+    rate_limiter.check(current_user.id, "discover", limit=20, window_seconds=3600)
     profile = await get_or_create_user_profile(session, current_user)
-    res = await run_discovery_workflow(session, profile, include_live_ats=include_live_ats)
+    res = await run_discovery_workflow(
+        session,
+        profile,
+        include_live_ats=include_live_ats,
+        tier=tier,
+        send_alerts=send_alerts,
+    )
     await sync_user_job_scores(session, current_user.id, profile, force_recompute=False)
     await session.commit()
     return res
@@ -1128,18 +1188,149 @@ async def trigger_discovery_now(
 @router.post("/agents/cron-discover")
 async def trigger_cron_discovery(
     include_live_ats: bool = Query(default=True),
+    tier: str = Query(default="all", pattern="^(all|rss|search|watchlist|ats)$"),
+    send_alerts: bool = Query(default=True),
+    authorization: Optional[str] = Header(default=None),
     x_cron_secret: Optional[str] = Header(default=None),
     session: AsyncSession = Depends(get_db),
 ):
     """Scheduled webhook endpoint for free-tier Render cron / GitHub Actions."""
-    settings = get_settings()
-    if not settings.CRON_SECRET or not x_cron_secret or not hmac.compare_digest(x_cron_secret, settings.CRON_SECRET):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or unconfigured X-Cron-Secret header",
-        )
+    _verify_cron_auth(authorization, x_cron_secret)
     profile = await ensure_seed_profile(session)
-    res = await run_discovery_workflow(session, profile, include_live_ats=include_live_ats)
+    res = await run_discovery_workflow(
+        session,
+        profile,
+        include_live_ats=include_live_ats,
+        tier=tier,
+        send_alerts=send_alerts,
+    )
+    await session.commit()
+    return {"ok": True, **res}
+
+
+# ---------------- GMAIL ALERTS & NOTIFICATION PREFERENCES ---------------- #
+
+@router.get("/notifications/preferences", response_model=NotificationPreferenceResponse)
+async def get_notification_preferences(
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+):
+    pref = await get_or_create_notification_preference(session, current_user)
+    await session.commit()
+    return NotificationPreferenceResponse(
+        email_alerts_enabled=pref.email_alerts_enabled,
+        recipient_email=pref.recipient_email or current_user.email,
+        alert_sectors=pref.alert_sectors or ["GOVERNMENT", "PSU", "PUBLIC"],
+        include_likely_eligible=pref.include_likely_eligible,
+        min_match_score=pref.min_match_score,
+        cadence=pref.cadence,
+        digest_hour_ist=pref.digest_hour_ist,
+        deadline_reminder_days=pref.deadline_reminder_days or [3, 1],
+        quiet_hours_start=pref.quiet_hours_start,
+        quiet_hours_end=pref.quiet_hours_end,
+    )
+
+
+@router.put("/notifications/preferences", response_model=NotificationPreferenceResponse)
+async def update_notification_preferences(
+    payload: NotificationPreferenceUpdateRequest,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+):
+    pref = await get_or_create_notification_preference(session, current_user)
+    updates = payload.model_dump(exclude_unset=True)
+    for field, val in updates.items():
+        setattr(pref, field, val)
+    await session.commit()
+    return NotificationPreferenceResponse(
+        email_alerts_enabled=pref.email_alerts_enabled,
+        recipient_email=pref.recipient_email or current_user.email,
+        alert_sectors=pref.alert_sectors or ["GOVERNMENT", "PSU", "PUBLIC"],
+        include_likely_eligible=pref.include_likely_eligible,
+        min_match_score=pref.min_match_score,
+        cadence=pref.cadence,
+        digest_hour_ist=pref.digest_hour_ist,
+        deadline_reminder_days=pref.deadline_reminder_days or [3, 1],
+        quiet_hours_start=pref.quiet_hours_start,
+        quiet_hours_end=pref.quiet_hours_end,
+    )
+
+
+@router.post("/notifications/test")
+async def test_notification_delivery(
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+):
+    rate_limiter.check(current_user.id, "test_email", limit=10, window_seconds=3600)
+    res = await send_test_govt_psu_alert(session, current_user)
+    await session.commit()
+    return res
+
+
+@router.get("/notifications/history", response_model=List[JobEmailNotificationResponse])
+async def list_notification_history(
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+):
+    rows = list(
+        (
+            await session.execute(
+                select(JobEmailNotification, Job)
+                .outerjoin(Job, JobEmailNotification.job_id == Job.id)
+                .where(JobEmailNotification.user_id == current_user.id)
+                .order_by(JobEmailNotification.sent_at.desc())
+                .limit(50)
+            )
+        ).all()
+    )
+    return [
+        JobEmailNotificationResponse(
+            id=n.id,
+            job_id=n.job_id,
+            job_title=j.title if j else None,
+            organization=j.organization if j else None,
+            alert_type=n.alert_type,
+            recipient_email=n.recipient_email,
+            provider_used=n.provider_used,
+            provider_message_id=n.provider_message_id,
+            status=n.status,
+            error_message=n.error_message,
+            sent_at=n.sent_at,
+        )
+        for n, j in rows
+    ]
+
+
+# ---------------- VERCEL / EXTERNAL CRON ROUTER (/api/cron/*) ---------------- #
+
+@cron_router.api_route("/sync", methods=["GET", "POST"])
+async def cron_sync_tier(
+    tier: str = Query(default="rss", pattern="^(all|rss|search|watchlist|ats)$"),
+    authorization: Optional[str] = Header(default=None),
+    x_cron_secret: Optional[str] = Header(default=None),
+    session: AsyncSession = Depends(get_db),
+):
+    _verify_cron_auth(authorization, x_cron_secret)
+    profile = await ensure_seed_profile(session)
+    res = await run_discovery_workflow(
+        session,
+        profile,
+        include_live_ats=True,
+        tier=tier,
+        send_alerts=True,
+    )
+    await session.commit()
+    return {"ok": True, "tier": tier, **res}
+
+
+@cron_router.api_route("/notify", methods=["GET", "POST"])
+async def cron_run_notifications(
+    authorization: Optional[str] = Header(default=None),
+    x_cron_secret: Optional[str] = Header(default=None),
+    session: AsyncSession = Depends(get_db),
+):
+    _verify_cron_auth(authorization, x_cron_secret)
+    res = await run_daily_digest_and_deadline_notifications(session)
     await session.commit()
     return {"ok": True, **res}
 
