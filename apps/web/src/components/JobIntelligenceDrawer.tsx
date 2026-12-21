@@ -18,11 +18,14 @@ interface Props {
   job: JobItem | null;
   onClose: () => void;
   onAppliedOrSaved: () => void;
+  onJobUpdated?: (updated: JobItem) => void;
 }
 
-export function JobIntelligenceDrawer({ job, onClose, onAppliedOrSaved }: Props) {
+export function JobIntelligenceDrawer({ job, onClose, onAppliedOrSaved, onJobUpdated }: Props) {
   const [tab, setTab] = useState<"overview" | "tailor">("overview");
   const [tailoring, setTailoring] = useState(false);
+  const [deepScanning, setDeepScanning] = useState(false);
+  const [deepScanError, setDeepScanError] = useState<string | null>(null);
   const [tailoredPack, setTailoredPack] = useState<any | null>(null);
   const [selectedVariant, setSelectedVariant] = useState<string>("");
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -31,6 +34,22 @@ export function JobIntelligenceDrawer({ job, onClose, onAppliedOrSaved }: Props)
 
   const details = job.structured_details || {};
   const selectionSteps: string[] = details.selection_process || [];
+  const hasPdfTarget = Boolean(
+    job.official_pdf_url || String(job.apply_url || "").toLowerCase().endsWith(".pdf")
+  );
+
+  const handleDeepScanPdf = async () => {
+    setDeepScanning(true);
+    setDeepScanError(null);
+    try {
+      const updated = await api.deepScanJobPdf(job.id);
+      onJobUpdated?.(updated);
+    } catch (err: any) {
+      setDeepScanError(err?.message || "Deep-scan PDF failed");
+    } finally {
+      setDeepScanning(false);
+    }
+  };
 
   const handleTailor = async () => {
     setTailoring(true);
@@ -228,28 +247,58 @@ export function JobIntelligenceDrawer({ job, onClose, onAppliedOrSaved }: Props)
                 </section>
 
                 {/* Govt/PSU Official Notification Metadata */}
-                {(details.advertisement_no || job.official_pdf_url) && (
-                  <section className="rounded-md border border-border bg-surface p-4 space-y-2">
-                    <div className="flex items-center justify-between">
+                {(details.advertisement_no ||
+                  job.official_pdf_url ||
+                  job.eligibility_status === "NEEDS_VERIFICATION" ||
+                  details.pdf_needs_deep_scan) && (
+                  <section className="rounded-md border border-border bg-surface p-4 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">
                         Official Govt / PSU Notification
                       </h3>
-                      {job.official_pdf_url && (
-                        <a
-                          href={job.official_pdf_url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-xs text-blue-400 hover:underline flex items-center gap-1"
-                        >
-                          <FileText className="w-3.5 h-3.5" /> Official PDF
-                        </a>
-                      )}
+                      <div className="flex items-center gap-2">
+                        {hasPdfTarget && (
+                          <button
+                            type="button"
+                            onClick={handleDeepScanPdf}
+                            disabled={deepScanning}
+                            className="h-6 px-2.5 rounded border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 text-[11px] font-medium disabled:opacity-50"
+                          >
+                            {deepScanning ? "Scanning PDF..." : "Deep-Scan Official PDF"}
+                          </button>
+                        )}
+                        {job.official_pdf_url && (
+                          <a
+                            href={job.official_pdf_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-xs text-blue-400 hover:underline flex items-center gap-1"
+                          >
+                            <FileText className="w-3.5 h-3.5" /> Official PDF
+                          </a>
+                        )}
+                      </div>
                     </div>
+                    {deepScanError && (
+                      <div className="text-[11px] text-red-400">{deepScanError}</div>
+                    )}
                     <div className="grid grid-cols-2 gap-2 text-xs">
                       {details.advertisement_no && (
                         <div>
                           <span className="text-muted">Advt No: </span>
                           <span className="font-mono">{details.advertisement_no}</span>
+                        </div>
+                      )}
+                      {details.vacancies_total && (
+                        <div>
+                          <span className="text-muted">Total Vacancies: </span>
+                          <span className="font-mono">{details.vacancies_total}</span>
+                        </div>
+                      )}
+                      {(details.pay_scale || details.pay_level) && (
+                        <div>
+                          <span className="text-muted">Pay Scale: </span>
+                          <span className="font-mono">{details.pay_scale || details.pay_level}</span>
                         </div>
                       )}
                       {details.age_limit && (
@@ -264,6 +313,12 @@ export function JobIntelligenceDrawer({ job, onClose, onAppliedOrSaved }: Props)
                           <span className="font-mono">{details.application_fee}</span>
                         </div>
                       )}
+                      {details.opening_date && (
+                        <div>
+                          <span className="text-muted">Opening Date: </span>
+                          <span className="font-mono">{details.opening_date}</span>
+                        </div>
+                      )}
                       {details.closing_date && (
                         <div>
                           <span className="text-muted">Closing Date: </span>
@@ -271,6 +326,12 @@ export function JobIntelligenceDrawer({ job, onClose, onAppliedOrSaved }: Props)
                         </div>
                       )}
                     </div>
+                    {details.qualification && (
+                      <div className="text-[11px] text-muted pt-1 border-t border-border">
+                        <strong className="text-fg">Qualification: </strong>
+                        {details.qualification}
+                      </div>
+                    )}
                   </section>
                 )}
 
