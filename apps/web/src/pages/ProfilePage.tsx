@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Copy, FileUp, Lock, Search, ShieldAlert } from "lucide-react";
+import { NotificationAlertsPanel } from "../components/NotificationAlertsPanel";
 import { api, getStoredToken } from "../lib/api";
 
 export function ProfilePage() {
@@ -295,7 +296,7 @@ export function ProfilePage() {
             </h2>
             <div className="flex items-center justify-between text-xs">
               <div>
-                <span>Gmail OAuth (Read-Only)</span>
+                <span>Gmail OAuth (Sentinel + Alerts)</span>
                 {gmailAuth?.email && (
                   <div className="text-[11px] text-emerald-400 font-mono">{gmailAuth.email}</div>
                 )}
@@ -304,6 +305,8 @@ export function ProfilePage() {
                 className={`font-mono text-[11px] px-2 py-0.5 rounded border ${
                   gmailAuth?.status === "CONNECTED"
                     ? "border-emerald-500/30 text-emerald-400"
+                    : gmailAuth?.status === "NEEDS_REAUTH"
+                    ? "border-amber-500/30 text-amber-400"
                     : "border-border text-muted"
                 }`}
               >
@@ -401,6 +404,8 @@ export function ProfilePage() {
           </div>
         </div>
       </div>
+
+      <NotificationAlertsPanel gmailAuth={gmailAuth} />
     </div>
   );
 }
