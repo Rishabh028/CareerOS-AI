@@ -81,9 +81,23 @@ def evaluate_rule_based_eligibility(profile: UserProfile, job_data: Dict[str, An
     hard_fail = False
     needs_verification = False
 
+    pdf_unreadable = bool(details.get("pdf_unreadable") or details.get("pdf_needs_deep_scan"))
+    if pdf_unreadable:
+        needs_verification = True
+        evidence.append(
+            {
+                "criterion": "Official PDF Readability",
+                "passed": None,
+                "detail": "Official PDF text is unreadable/scanned or incomplete; run Deep-Scan Official PDF to verify constraints.",
+            }
+        )
+
     # 1. Degree check
     req_degrees = details.get("required_degrees") or []
     deg_ok, deg_msg = _degree_matches(profile.degree, req_degrees)
+    if pdf_unreadable and deg_ok is False:
+        deg_ok = None
+        deg_msg = f"Unreadable PDF fallback: could not confirm degree restriction ({', '.join(req_degrees)})."
     evidence.append({"criterion": "Degree", "passed": deg_ok, "detail": deg_msg})
     if deg_ok is False:
         hard_fail = True
@@ -93,6 +107,9 @@ def evaluate_rule_based_eligibility(profile: UserProfile, job_data: Dict[str, An
     # 2. Branch check
     req_branches = details.get("required_branches") or []
     br_ok, br_msg = _branch_matches(profile.branch, profile.branch_aliases or [], req_branches)
+    if pdf_unreadable and br_ok is False:
+        br_ok = None
+        br_msg = f"Unreadable PDF fallback: could not confirm branch restriction ({', '.join(req_branches)})."
     evidence.append({"criterion": "Branch / Discipline", "passed": br_ok, "detail": br_msg})
     if br_ok is False:
         hard_fail = True
@@ -233,7 +250,16 @@ def evaluate_rule_based_eligibility(profile: UserProfile, job_data: Dict[str, An
         exam_upper = str(exam_req).upper()
         if "GATE" in exam_upper:
             gate = (profile.exam_scores or {}).get("GATE")
-            if not gate or not gate.get("qualified"):
+            if pdf_unreadable:
+                needs_verification = True
+                evidence.append(
+                    {
+                        "criterion": "Mandatory Exam",
+                        "passed": None,
+                        "detail": f"Notification mentions {exam_req}, but PDF needs deep verification before marking ineligible.",
+                    }
+                )
+            elif not gate or not gate.get("qualified"):
                 hard_fail = True
                 evidence.append(
                     {
@@ -268,6 +294,24 @@ def evaluate_rule_based_eligibility(profile: UserProfile, job_data: Dict[str, An
                         "detail": f"GATE {paper} qualified (Score: {gate.get('score')}, AIR: {gate.get('all_india_rank', 'N/A')}).",
                     }
                 )
+
+    if (
+        job_data.get("sector") in {"GOVERNMENT", "PSU", "PUBLIC"}
+        and not req_degrees
+        and not req_branches
+        and min_cgpa is None
+        and base_age_limit is None
+        and not mandatory_exams
+        and not pdf_unreadable
+    ):
+        needs_verification = True
+        evidence.append(
+            {
+                "criterion": "Notification Criteria Extraction",
+                "passed": None,
+                "detail": "Structured criteria missing from summary; verify or Deep-Scan official PDF.",
+            }
+        )
 
     if profile.verification_status != "verified" and not hard_fail:
         evidence.append(
