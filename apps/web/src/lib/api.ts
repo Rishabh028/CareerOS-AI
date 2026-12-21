@@ -1,4 +1,10 @@
-import type { ApplicationItem, JobItem, UserProfile } from "./types";
+import type {
+  ApplicationItem,
+  JobEmailNotificationItem,
+  JobItem,
+  NotificationPreference,
+  UserProfile,
+} from "./types";
 
 const RAW_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api/v1"
@@ -114,6 +120,9 @@ export const api = {
     return request<JobItem[]>(`/jobs?${qs.toString()}`);
   },
   getPrioritizedJobs: (limit = 15) => request<JobItem[]>(`/jobs/prioritized?limit=${limit}`),
+  getJob: (jobId: string) => request<JobItem>(`/jobs/${jobId}`),
+  deepScanJobPdf: (jobId: string) =>
+    request<JobItem>(`/jobs/${jobId}/deep-scan-pdf`, { method: "POST" }),
   parseGovtPdf: (file: File, organization: string, sector: string, applyUrl: string) => {
     const fd = new FormData();
     fd.append("file", file);
@@ -162,7 +171,33 @@ export const api = {
   getAnalytics: () => request<any>("/sentinel/analytics"),
 
   getAgentsStatus: () => request<any>("/agents/status"),
-  runDiscoveryNow: (includeLiveAts = true) =>
-    request<any>(`/agents/discover?include_live_ats=${includeLiveAts}`, { method: "POST" }),
+  runDiscoveryNow: (
+    includeLiveAts = true,
+    tier: "all" | "rss" | "search" | "watchlist" | "ats" = "all",
+    sendAlerts = false
+  ) =>
+    request<any>(
+      `/agents/discover?include_live_ats=${includeLiveAts}&tier=${tier}&send_alerts=${sendAlerts}`,
+      { method: "POST" }
+    ),
   getFilteredOutJobs: () => request<JobItem[]>("/agents/filtered-out"),
+
+  getNotificationPreferences: () =>
+    request<NotificationPreference>("/notifications/preferences"),
+  updateNotificationPreferences: (body: Partial<NotificationPreference>) =>
+    request<NotificationPreference>("/notifications/preferences", {
+      method: "PUT",
+      body: JSON.stringify(body),
+    }),
+  sendTestNotification: () =>
+    request<{
+      ok: boolean;
+      recipient_email: string;
+      provider_used: string;
+      message_id?: string | null;
+      jobs_included: number;
+      error?: string | null;
+    }>("/notifications/test", { method: "POST" }),
+  getNotificationHistory: () =>
+    request<JobEmailNotificationItem[]>("/notifications/history"),
 };

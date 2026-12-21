@@ -121,3 +121,30 @@ export interface ApplicationItem {
   job: JobItem;
   email_events: EmailEventItem[];
 }
+
+export interface NotificationPreference {
+  email_alerts_enabled: boolean;
+  recipient_email: string;
+  alert_sectors: Sector[];
+  include_likely_eligible: boolean;
+  min_match_score: number;
+  cadence: "INSTANT" | "DAILY_DIGEST" | "WEEKLY_DIGEST";
+  digest_hour_ist: number;
+  deadline_reminder_days: number[];
+  quiet_hours_start?: number | null;
+  quiet_hours_end?: number | null;
+}
+
+export interface JobEmailNotificationItem {
+  id: string;
+  job_id: string;
+  job_title?: string | null;
+  organization?: string | null;
+  alert_type: string;
+  recipient_email: string;
+  provider_used: string;
+  provider_message_id?: string | null;
+  status: "SENT" | "FAILED";
+  error_message?: string | null;
+  sent_at: string;
+}

@@ -84,6 +84,7 @@ function AuthenticatedRoutes() {
     <Shell>
       <Routes>
         <Route path="/" element={<FeedPage />} />
+        <Route path="/jobs/:jobId" element={<FeedPage />} />
         <Route path="/tracker" element={<TrackerPage />} />
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/agents" element={<AgentsPage />} />

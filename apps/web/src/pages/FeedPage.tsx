@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import {
@@ -31,6 +32,8 @@ function formatDeadline(iso?: string | null): { text: string; urgent: boolean } 
 
 export function FeedPage() {
   const qc = useQueryClient();
+  const navigate = useNavigate();
+  const { jobId } = useParams<{ jobId?: string }>();
   const [sector, setSector] = useState("ALL");
   const [workMode, setWorkMode] = useState("ALL");
   const [minScore, setMinScore] = useState(0);
@@ -57,6 +60,19 @@ export function FeedPage() {
   });
 
   const safeJobs = useMemo(() => jobs, [jobs]);
+
+  useEffect(() => {
+    if (!jobId) return;
+    const found = safeJobs.find((j) => j.id === jobId);
+    if (found) {
+      setSelectedJob(found);
+      return;
+    }
+    api
+      .getJob(jobId)
+      .then((item) => setSelectedJob(item))
+      .catch(() => {});
+  }, [jobId, safeJobs]);
 
   // Keyboard-first J/K list navigation + Enter to open drawer
   useEffect(() => {
@@ -323,7 +339,14 @@ export function FeedPage() {
 
       <JobIntelligenceDrawer
         job={selectedJob}
-        onClose={() => setSelectedJob(null)}
+        onClose={() => {
+          setSelectedJob(null);
+          if (jobId) navigate("/", { replace: true });
+        }}
+        onJobUpdated={(updated) => {
+          setSelectedJob(updated);
+          qc.invalidateQueries({ queryKey: ["jobs"] });
+        }}
         onAppliedOrSaved={() => {
           qc.invalidateQueries({ queryKey: ["jobs"] });
           qc.invalidateQueries({ queryKey: ["applications"] });
