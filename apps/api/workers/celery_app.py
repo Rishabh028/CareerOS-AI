@@ -33,5 +33,9 @@ celery_app.conf.update(
             "task": "workers.tasks.run_discovery_task",
             "schedule": crontab(hour=2, minute=30),
         },
+        "daily-email-digest-and-deadlines": {
+            "task": "workers.tasks.run_notifications_task",
+            "schedule": crontab(hour=3, minute=30),  # 09:00 IST daily
+        },
     },
 )
