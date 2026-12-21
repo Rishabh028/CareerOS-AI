@@ -86,6 +86,8 @@ async def init_db() -> None:
         alter_stmts = [
             "ALTER TABLE jobs ALTER COLUMN apply_url TYPE TEXT",
             "ALTER TABLE jobs ALTER COLUMN official_pdf_url TYPE TEXT",
+            "ALTER TABLE jobs ADD COLUMN IF NOT EXISTS canonical_url TEXT",
+            "ALTER TABLE jobs ADD COLUMN IF NOT EXISTS discovery_tier VARCHAR(32) DEFAULT 'curated'",
             "ALTER TABLE email_events ALTER COLUMN action_url TYPE TEXT",
             "ALTER TABLE user_profile ADD COLUMN IF NOT EXISTS user_id VARCHAR(36)",
             "ALTER TABLE applications ADD COLUMN IF NOT EXISTS user_id VARCHAR(36)",
@@ -93,6 +95,8 @@ async def init_db() -> None:
         ]
     else:
         alter_stmts = [
+            "ALTER TABLE jobs ADD COLUMN canonical_url TEXT",
+            "ALTER TABLE jobs ADD COLUMN discovery_tier VARCHAR(32) DEFAULT 'curated'",
             "ALTER TABLE user_profile ADD COLUMN user_id VARCHAR(36)",
             "ALTER TABLE applications ADD COLUMN user_id VARCHAR(36)",
             "ALTER TABLE email_events ADD COLUMN user_id VARCHAR(36)",
