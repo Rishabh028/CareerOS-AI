@@ -1,0 +1,94 @@
+{
+  "rss_radar": [
+    {
+      "name": "IndGovtJobs RSS",
+      "url": "https://www.indgovtjobs.in/feeds/posts/default?alt=rss",
+      "sector": "GOVERNMENT",
+      "enabled": true
+    },
+    {
+      "name": "GovtJobsBlog RSS",
+      "url": "https://govtjobsblog.in/feed/",
+      "sector": "GOVERNMENT",
+      "enabled": true
+    },
+    {
+      "name": "GovtJobsDiary RSS",
+      "url": "https://www.govtjobsdiary.com/feed/",
+      "sector": "PSU",
+      "enabled": true
+    },
+    {
+      "name": "SarkariNaukriBlog RSS",
+      "url": "https://www.sarkarinaukriblog.com/feeds/posts/default?alt=rss",
+      "sector": "GOVERNMENT",
+      "enabled": true
+    },
+    {
+      "name": "FreshersNow Govt Engineering RSS",
+      "url": "https://www.freshersnow.com/govt-jobs/feed/",
+      "sector": "PSU",
+      "enabled": true
+    }
+  ],
+  "watchlist_monitor": [
+    { "name": "ISRO Careers", "organization": "ISRO", "sector": "GOVERNMENT", "url": "https://www.isro.gov.in/Careers.html" },
+    { "name": "DRDO RAC", "organization": "DRDO RAC", "sector": "GOVERNMENT", "url": "https://rac.gov.in/index.php?lang=en&id=0" },
+    { "name": "BEL Recruitment", "organization": "Bharat Electronics Limited (BEL)", "sector": "PSU", "url": "https://bel-india.in/careers/" },
+    { "name": "BHEL Careers", "organization": "BHEL", "sector": "PSU", "url": "https://careers.bhel.in/" },
+    { "name": "NTPC Careers", "organization": "NTPC Limited", "sector": "PSU", "url": "https://careers.ntpc.co.in/" },
+    { "name": "ONGC Recruitment", "organization": "ONGC", "sector": "PSU", "url": "https://ongcindia.com/web/eng/career/recruitment-notices" },
+    { "name": "IOCL Careers", "organization": "Indian Oil (IOCL)", "sector": "PSU", "url": "https://iocl.com/latest-job-opening" },
+    { "name": "ECIL Careers", "organization": "ECIL", "sector": "PSU", "url": "https://www.ecil.co.in/jobs.html" },
+    { "name": "C-DAC Opportunities", "organization": "C-DAC", "sector": "PUBLIC", "url": "https://www.cdac.in/index.aspx?id=CurrentOpportunities" },
+    { "name": "NCS Govt Portal", "organization": "National Career Service (NCS)", "sector": "GOVERNMENT", "url": "https://www.ncs.gov.in/" },
+    { "name": "UPSC Active Examinations", "organization": "UPSC", "sector": "GOVERNMENT", "url": "https://upsc.gov.in/examinations/active-exams" },
+    { "name": "UPSC Recruitment Advts", "organization": "UPSC", "sector": "GOVERNMENT", "url": "https://upsc.gov.in/recruitment/recruitment-advertisement" },
+    { "name": "AAI Careers", "organization": "Airports Authority of India (AAI)", "sector": "PSU", "url": "https://www.aai.aero/en/careers/recruitment" },
+    { "name": "PGCIL PowerGrid Careers", "organization": "PowerGrid (PGCIL)", "sector": "PSU", "url": "https://www.powergrid.in/job-opportunities-0" },
+    { "name": "GAIL Careers", "organization": "GAIL India", "sector": "PSU", "url": "https://gailonline.com/CRApplyingGail.html" },
+    { "name": "HAL Careers", "organization": "Hindustan Aeronautics (HAL)", "sector": "PSU", "url": "https://hal-india.co.in/careers" },
+    { "name": "SAIL Careers", "organization": "Steel Authority of India (SAIL)", "sector": "PSU", "url": "https://sailcareers.com/" },
+    { "name": "BARC Recruitment", "organization": "BARC", "sector": "GOVERNMENT", "url": "https://recruit.barc.gov.in/" },
+    { "name": "NPCIL Careers", "organization": "NPCIL", "sector": "PSU", "url": "https://www.npcilcareers.co.in/" },
+    { "name": "BDL Careers", "organization": "Bharat Dynamics (BDL)", "sector": "PSU", "url": "https://bdl-india.in/current-openings" },
+    { "name": "NIELIT Recruitment", "organization": "NIELIT", "sector": "GOVERNMENT", "url": "https://www.nielit.gov.in/recruitments" },
+    { "name": "SAMEER Recruitment", "organization": "SAMEER (MeitY)", "sector": "PUBLIC", "url": "https://www.sameer.gov.in/recruitment" },
+    { "name": "MeitY Vacancies", "organization": "MeitY", "sector": "GOVERNMENT", "url": "https://www.meity.gov.in/about-meity/vacancies" },
+    { "name": "NIC Recruitment", "organization": "National Informatics Centre (NIC)", "sector": "GOVERNMENT", "url": "https://www.nic.in/recruitment/" },
+    { "name": "SSC Notices", "organization": "SSC", "sector": "GOVERNMENT", "url": "https://ssc.gov.in/home/notice-board" },
+    { "name": "RRB Chandigarh", "organization": "Railway Recruitment Board (RRB)", "sector": "GOVERNMENT", "url": "https://www.rrbcdg.gov.in/" },
+    { "name": "NPCI Careers", "organization": "NPCI", "sector": "PUBLIC", "url": "https://www.npci.org.in/what-we-do/careers" }
+  ],
+  "ats_feeds": {
+    "greenhouse": [
+      "stripe",
+      "anthropic",
+      "linear",
+      "vercel",
+      "databricks",
+      "cloudflare",
+      "gitlab",
+      "browserstack",
+      "postman",
+      "razorpay",
+      "phonepe",
+      "airtable"
+    ],
+    "lever": [
+      "figma",
+      "scaleai",
+      "palantir",
+      "mistral",
+      "cohere"
+    ],
+    "ashby": [
+      "ramp",
+      "replit",
+      "notion",
+      "perplexity",
+      "supabase",
+      "deel"
+    ]
+  }
+}
