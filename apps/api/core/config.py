@@ -59,8 +59,18 @@ class Settings(BaseSettings):
     GOOGLE_CLIENT_SECRET: str = ""
     GOOGLE_REDIRECT_URI: str = "http://localhost:8000/api/v1/auth/gmail/callback"
     GOOGLE_LOGIN_REDIRECT_URI: str = "http://localhost:8000/api/v1/auth/google/callback"
-    GMAIL_SCOPES: List[str] = ["https://www.googleapis.com/auth/gmail.readonly"]
+    GMAIL_SCOPES: List[str] = [
+        "https://www.googleapis.com/auth/gmail.readonly",
+        "https://www.googleapis.com/auth/gmail.send",
+    ]
     FRONTEND_URL: str = "http://localhost:5173"
+    APP_BASE_URL: str = ""
+
+    # --- Email Fallback Transports (when Gmail OAuth is unavailable/revoked) ---
+    SMTP_USER: str = ""
+    SMTP_APP_PASSWORD: str = ""
+    SMTP_FROM_NAME: str = "CareerOS AI Alerts"
+    RESEND_API_KEY: str = ""
 
     # --- Job Source Connectors & Portal Aggregators ---
     GREENHOUSE_BOARDS: List[str] = [
@@ -70,11 +80,14 @@ class Settings(BaseSettings):
     ASHBY_COMPANIES: List[str] = ["ramp", "replit", "notion", "perplexity", "supabase"]
     ENABLE_GOVT_PSU_SCRAPERS: bool = True
     ENABLE_PUBLIC_PORTAL_FEEDS: bool = True
+    TAVILY_API_KEY: str = ""
+    JINA_API_KEY: str = ""
     GOOGLE_CSE_API_KEY: str = ""
     GOOGLE_CSE_CX: str = ""
     SERPAPI_API_KEY: str = ""
     ADZUNA_APP_ID: str = ""
     ADZUNA_APP_KEY: str = ""
+    WATCHLIST_SOURCES_PATH: str = str(Path(__file__).resolve().parents[3] / "data" / "watchlist_sources.json")
     SEED_PROFILE_PATH: str = str(Path(__file__).resolve().parents[3] / "data" / "profile.seed.json")
 
     @field_validator("CORS_ORIGINS", mode="before")
@@ -94,10 +107,14 @@ class Settings(BaseSettings):
             return [str(x).strip().rstrip("/") for x in v if str(x).strip()]
         return ["http://localhost:5173", "http://localhost:3000"]
 
-    @field_validator("FRONTEND_URL", mode="after")
+    @field_validator("FRONTEND_URL", "APP_BASE_URL", mode="after")
     @classmethod
     def _strip_frontend_url(cls, v: str) -> str:
         return v.strip().rstrip("/")
+
+    @property
+    def effective_app_base_url(self) -> str:
+        return (self.APP_BASE_URL or self.FRONTEND_URL or "http://localhost:5173").rstrip("/")
 
 
 @lru_cache
