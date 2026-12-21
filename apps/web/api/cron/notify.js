@@ -1,4 +1,4 @@
-export default async function handler(req: any, res: any) {
+export default async function handler(req, res) {
   const apiUrl = (process.env.RENDER_API_URL || process.env.VITE_API_BASE_URL || "")
     .replace(/\/+$/, "")
     .replace(/\/api\/v1$/, "");
